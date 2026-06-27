@@ -117,5 +117,36 @@ class TestHttpHelpers(unittest.TestCase):
                 api.download("https://fal.media/missing.fbx")
 
 
+class TestFalUpload(unittest.TestCase):
+    def test_upload_initiates_then_puts(self):
+        init_resp = {"upload_url": "https://gcs/put", "file_url": "https://fal.media/model.fbx"}
+        put_resp = MagicMock()
+        put_resp.read.return_value = b""
+        put_resp.__enter__ = MagicMock(return_value=put_resp)
+        put_resp.__exit__ = MagicMock(return_value=False)
+
+        with patch.object(api, "http_post_json", return_value=init_resp) as mock_init, \
+                _patch_retry() as mock_put:
+            mock_put.return_value = put_resp
+            url = api.fal_upload(b"FBXDATA", "fal-key", "model.fbx")
+
+        self.assertEqual(url, "https://fal.media/model.fbx")
+
+        init_args = mock_init.call_args.args
+        self.assertIn("storage/upload/initiate", init_args[0])
+        self.assertEqual(init_args[1]["file_name"], "model.fbx")
+        self.assertEqual(init_args[2]["Authorization"], "Key fal-key")
+
+        put_req = mock_put.call_args[0][0]
+        self.assertEqual(put_req.full_url, "https://gcs/put")
+        self.assertEqual(put_req.get_method(), "PUT")
+        self.assertEqual(put_req.data, b"FBXDATA")
+
+    def test_upload_missing_urls_raises(self):
+        with patch.object(api, "http_post_json", return_value={}):
+            with self.assertRaises(api.HttpError):
+                api.fal_upload(b"x", "fal-key", "model.fbx")
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -30,6 +30,7 @@ def _install_fake_depart_package():
     api_module.http_post_json = Mock()
     api_module.http_get_json = Mock()
     api_module.download = Mock()
+    api_module.fal_upload = Mock()
     sys.modules["depart.api"] = api_module
     depart_pkg.api = api_module
 
@@ -67,7 +68,8 @@ class TestFalPartProvider(unittest.TestCase):
             ]
         }
 
-        with patch.object(cloud.api, "http_post_json", return_value=submit) as mock_post, \
+        with patch.object(cloud.api, "fal_upload", return_value="https://fal.media/uploaded/model.fbx") as mock_upload, \
+                patch.object(cloud.api, "http_post_json", return_value=submit) as mock_post, \
                 patch.object(cloud.api, "http_get_json", side_effect=[status, result]):
             res = self.provider.decompose(self.req)
 
@@ -79,9 +81,15 @@ class TestFalPartProvider(unittest.TestCase):
         self.assertTrue(all(p.format == "fbx" for p in res.parts))
         self.assertEqual(res.metadata["count"], 2)
 
+        # The FBX is uploaded (not inlined) and the hosted .fbx URL is submitted.
+        up_args = mock_upload.call_args.args
+        self.assertEqual(up_args[0], b"FBX-bytes")
+        self.assertEqual(up_args[1], "fal-key")
+        self.assertTrue(up_args[2].endswith(".fbx"))
+
         url, payload, headers = mock_post.call_args.args[:3]
         self.assertEqual(url, "https://queue.fal.run/fal-ai/hunyuan-3d/v3.1/part")
-        self.assertTrue(payload["input_file_url"].startswith("data:application/octet-stream;base64,"))
+        self.assertEqual(payload["input_file_url"], "https://fal.media/uploaded/model.fbx")
         self.assertEqual(headers["Authorization"], "Key fal-key")
 
     def test_polls_until_completed(self):

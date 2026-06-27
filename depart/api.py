@@ -70,3 +70,38 @@ def download(url, timeout=600):
         raise HttpError(f"HTTP {e.code}: {body}") from e
     except urllib.error.URLError as e:
         raise HttpError(f"Connection error: {e.reason}") from e
+
+
+def fal_upload(data, api_key, file_name, content_type="application/octet-stream", timeout=600):
+    """Upload bytes to Fal storage and return a hosted file URL.
+
+    Two-step flow: POST initiate (Authorization: Key) to get a presigned PUT URL
+    and the final file URL, then PUT the bytes. The file URL keeps ``file_name``
+    (e.g. model.fbx) so format-checking endpoints recognise it - unlike an inline
+    data URI, which has no filename.
+    """
+    init = http_post_json(
+        "https://rest.fal.ai/storage/upload/initiate",
+        {"file_name": file_name, "content_type": content_type},
+        {"Authorization": f"Key {api_key}"},
+        timeout=120,
+    )
+    upload_url = init.get("upload_url")
+    file_url = init.get("file_url")
+    if not upload_url or not file_url:
+        raise HttpError(f"Fal upload initiate returned no URLs: {init}")
+
+    req = urllib.request.Request(
+        upload_url, data=data, method="PUT",
+        headers={"Content-Type": content_type},
+    )
+    try:
+        with _urlopen_with_retry(req, timeout=timeout) as resp:
+            resp.read()
+    except urllib.error.HTTPError as e:
+        body = e.read().decode("utf-8", errors="replace")
+        raise HttpError(f"Fal upload PUT failed (HTTP {e.code}): {body}") from e
+    except urllib.error.URLError as e:
+        raise HttpError(f"Fal upload PUT connection error: {e.reason}") from e
+
+    return file_url
