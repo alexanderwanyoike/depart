@@ -8,7 +8,6 @@ To add a provider: subclass Provider here, implement decompose, and register the
 instance in registry.py.
 """
 
-import base64
 import time
 
 from .. import api
@@ -24,17 +23,6 @@ class ProviderError(Exception):
     """Raised when a hosted provider fails to return usable parts."""
 
 
-def _fbx_input_url(fbx: bytes) -> str:
-    """Encode the FBX as a base64 data URI for Fal's input_file_url.
-
-    Fal accepts inline data URIs for file inputs. If a future model rejects this
-    (e.g. requires a hosted .fbx URL or a real filename), this is the single place
-    to swap in Fal's storage-upload step.
-    """
-    encoded = base64.b64encode(fbx).decode("utf-8")
-    return f"data:application/octet-stream;base64,{encoded}"
-
-
 class FalPartProvider(Provider):
     """Tencent Hunyuan3D Part Splitter, hosted on Fal's queue API."""
 
@@ -47,7 +35,12 @@ class FalPartProvider(Provider):
 
     def decompose(self, req: DecomposeRequest) -> PartResult:
         headers = {"Authorization": f"Key {req.api_key}"}
-        payload = {"input_file_url": _fbx_input_url(req.fbx)}
+
+        # The part endpoint only accepts FBX and detects format by the file URL,
+        # so upload the FBX to Fal storage (it keeps the .fbx name) rather than
+        # inlining a data URI, which has no filename and gets rejected.
+        file_url = api.fal_upload(req.fbx, req.api_key, "model.fbx")
+        payload = {"input_file_url": file_url}
 
         submit = api.http_post_json(
             f"https://queue.fal.run/{self.model_id}", payload, headers,
