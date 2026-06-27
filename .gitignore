@@ -1,0 +1,20 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+
+# Environment
+.env
+
+# Blender
+*.blend1
+depart.zip
+
+# OS / IDE
+.DS_Store
+.vscode/
+.idea/
+
+# Output
+*.fbx
