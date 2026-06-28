@@ -63,8 +63,8 @@ class TestFalPartProvider(unittest.TestCase):
         status = {"status": "COMPLETED"}
         result = {
             "result_files": [
-                {"url": "https://fal.media/part0.fbx", "file_name": "part_0.fbx"},
-                {"url": "https://fal.media/part1.fbx", "file_name": "part_1.fbx"},
+                {"url": "https://fal.media/part0.glb", "file_name": "part_0.glb"},
+                {"url": "https://fal.media/part1.glb", "file_name": "part_1.glb"},
             ]
         }
 
@@ -75,10 +75,11 @@ class TestFalPartProvider(unittest.TestCase):
 
         self.assertEqual(
             [p.url for p in res.parts],
-            ["https://fal.media/part0.fbx", "https://fal.media/part1.fbx"],
+            ["https://fal.media/part0.glb", "https://fal.media/part1.glb"],
         )
-        self.assertEqual([p.name for p in res.parts], ["part_0.fbx", "part_1.fbx"])
-        self.assertTrue(all(p.format == "fbx" for p in res.parts))
+        self.assertEqual([p.name for p in res.parts], ["part_0.glb", "part_1.glb"])
+        # Parts come back as GLB (the splitter takes FBX in, returns GLB out).
+        self.assertTrue(all(p.format == "glb" for p in res.parts))
         self.assertEqual(res.metadata["count"], 2)
 
         # The FBX is uploaded (not inlined) and the hosted .fbx URL is submitted.

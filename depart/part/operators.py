@@ -66,12 +66,17 @@ def import_parts(context, parts):
 
     imported = []
     for idx, (name, data) in enumerate(parts):
-        tmp = tempfile.NamedTemporaryFile(suffix=".fbx", delete=False)
+        # The splitter returns GLB parts; import by the file's real extension.
+        ext = os.path.splitext(name or "")[1].lower() or ".glb"
+        tmp = tempfile.NamedTemporaryFile(suffix=ext, delete=False)
         tmp.write(data)
         tmp.close()
         before = set(bpy.data.objects)
         try:
-            bpy.ops.import_scene.fbx(filepath=tmp.name)
+            if ext == ".fbx":
+                bpy.ops.import_scene.fbx(filepath=tmp.name)
+            else:
+                bpy.ops.import_scene.gltf(filepath=tmp.name)
         finally:
             os.unlink(tmp.name)
 
