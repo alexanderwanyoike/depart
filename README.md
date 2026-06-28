@@ -19,7 +19,8 @@ Selected mesh ──(export FBX, <= 30k faces)──> Fal Part Splitter ──> 
    The Part Splitter is **FBX-only and caps input at 30,000 faces**, so denser
    meshes are automatically decimated to fit (your original mesh is untouched).
 2. **Decompose.** The FBX goes to `fal-ai/hunyuan-3d/v3.1/part` (same Fal queue
-   API used by MeshMaker). Fal returns one FBX per detected part.
+   API used by MeshMaker). The splitter takes FBX in and returns one **GLB** per
+   detected part.
 3. **Import.** Each part is downloaded and imported into a **Depart Parts**
    collection.
 

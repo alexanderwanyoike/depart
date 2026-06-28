@@ -23,6 +23,13 @@ class ProviderError(Exception):
     """Raised when a hosted provider fails to return usable parts."""
 
 
+def _format_from_name(name, default="glb"):
+    """Derive a file format from a file name (e.g. part_0.glb -> 'glb')."""
+    if name and "." in name:
+        return name.rsplit(".", 1)[1].lower()
+    return default
+
+
 class FalPartProvider(Provider):
     """Tencent Hunyuan3D Part Splitter, hosted on Fal's queue API."""
 
@@ -53,8 +60,14 @@ class FalPartProvider(Provider):
         result = self._poll(status_url, response_url, headers)
 
         files = result.get("result_files") or []
+        # The splitter takes FBX in but returns GLB parts; report the real format
+        # from each file name so the client imports it correctly.
         parts = [
-            Part(url=f["url"], name=f.get("file_name"), format="fbx")
+            Part(
+                url=f["url"],
+                name=f.get("file_name"),
+                format=_format_from_name(f.get("file_name")),
+            )
             for f in files
             if f.get("url")
         ]
